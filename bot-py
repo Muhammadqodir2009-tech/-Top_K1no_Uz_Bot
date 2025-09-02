@@ -1,0 +1,76 @@
+import telebot
+from telebot import types
+import json
+import os
+
+# 🔑 Bu joyga o'zingning TOKENni yoz
+BOT_TOKEN = "8263782325:AAHwfpP3IHJXeZSpYyY6PZu2XMAOXwb6ghk"
+bot = telebot.TeleBot(BOT_TOKEN)
+
+# Majburiy obuna kanallari
+CHANNELS = [
+    "https://t.me/Top_Kin0_uz",
+    "https://t.me/+vHrE19UThzA1MzQy",
+    "https://t.me/+ExGZqSW76qhmMmIy",
+    "https://t.me/+6asJfZdZp6VlNzli"
+]
+
+# Ma'lumot saqlanadigan fayl
+DATA_FILE = "movies.json"
+if not os.path.exists(DATA_FILE):
+    with open(DATA_FILE, "w") as f:
+        json.dump([], f)
+
+# Foydalanuvchini kanalga tekshirish
+def check_subscription(user_id):
+    for channel in CHANNELS:
+        chat = channel.split("/")[-1]
+        try:
+            member = bot.get_chat_member(chat, user_id)
+            if member.status not in ["member", "administrator", "creator"]:
+                return False
+        except:
+            return False
+    return True
+
+@bot.message_handler(commands=['start'])
+def start(message):
+    if check_subscription(message.chat.id):
+        bot.send_message(message.chat.id, "🎬 Xush kelibsiz! Kino kodini yuboring yoki /add buyrug‘idan foydalaning.")
+    else:
+        markup = types.InlineKeyboardMarkup()
+        for ch in CHANNELS:
+            markup.add(types.InlineKeyboardButton("➕ A'zo bo‘lish", url=ch))
+        bot.send_message(message.chat.id, "❗️ Botdan foydalanish uchun barcha kanallarga a’zo bo‘ling!", reply_markup=markup)
+
+# Kino qo‘shish
+@bot.message_handler(commands=['add'])
+def add_movie(message):
+    if str(message.chat.id) == "6454932750":  # faqat sen qo‘sha olasan
+        try:
+            _, movie_id, movie_name = message.text.split(" ", 2)
+            with open(DATA_FILE, "r") as f:
+                movies = json.load(f)
+            movies.append({"id": movie_id, "name": movie_name})
+            with open(DATA_FILE, "w") as f:
+                json.dump(movies, f, indent=4)
+            bot.reply_to(message, f"✅ Kino qo‘shildi: {movie_name}")
+        except:
+            bot.reply_to(message, "❌ Format: /add file_id Kino nomi")
+    else:
+        bot.reply_to(message, "❌ Siz admin emassiz!")
+
+# Kino ko‘rish
+@bot.message_handler(func=lambda m: True)
+def send_movie(message):
+    with open(DATA_FILE, "r") as f:
+        movies = json.load(f)
+    for movie in movies:
+        if movie["id"] == message.text.strip():
+            bot.send_message(message.chat.id, f"🎥 {movie['name']}")
+            bot.send_video(message.chat.id, movie["id"])
+            return
+    bot.send_message(message.chat.id, "❌ Bunday kino topilmadi.")
+
+print("🤖 Bot ishlayapti...")
+bot.polling(none_stop=True)
